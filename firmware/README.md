@@ -12,25 +12,26 @@ Build on Windows using the Espressif ESP-IDF terminal. Confirm the exact ESP32 c
 cd path\to\smart-aquarium-iot\firmware
 idf.py set-target <confirmed-target>
 idf.py build
-```
-
-Flash only after confirming the actual COM port and using a data-capable USB cable:
-
-```powershell
 idf.py -p COMx flash monitor
 ```
 
 Do not select `esp32s3` unless the physical module is confirmed to contain an ESP32-S3.
 
-## 2. Experimental Arduino IDE bench prototype
+## 2. Experimental Arduino IDE MQTT bench prototype
 
-A separate Arduino sketch is available for the reported 30-pin ESP32 DevKit / CP2102 breadboard prototype:
+A separate Arduino sketch targets the reported 30-pin ESP32 DevKit / CP2102 breadboard setup:
 
-`firmware/arduino_prototype/smart_aquarium_devkit/Smart_Aquarium_ESP32.ino`
+`arduino_prototype/smart_aquarium_devkit/Smart_Aquarium_ESP32.ino`
 
-See the adjacent README for pin mapping, libraries, calibration, power precautions, and local test endpoints.
+It publishes the repository's version-1 MQTT telemetry schema, receives expiring commands from the existing backend command topic, and publishes command acknowledgements. The data path is ESP32 → Wi-Fi → Mosquitto → Node.js/PostgreSQL → REST API → Flutter.
 
-This sketch is a hardware bench prototype, not a replacement for the ESP-IDF baseline. It exposes an unauthenticated local HTTP API for controlled LAN tests. That API does not implement the MQTT telemetry, command expiry, device acknowledgments, backend authorization, or physical-feedback contract in `docs/mqtt-contract.md`, and it is not directly integrated with the current Flutter app. Do not expose it outside a trusted isolated LAN.
+Install **hd44780 by Bill Perry**, **OneWire**, **DallasTemperature**, **ESP32Servo**, **MQTT by 256dpi**, and **ArduinoJson** through Arduino IDE Library Manager. Wi-Fi, Preferences, and time functions come from the Espressif Arduino-ESP32 board package.
+
+Copy `arduino_prototype/smart_aquarium_devkit/secrets.example.h` to `secrets.h` in the same sketch folder. Edit only the local copy. The repository ignores `secrets.h`; never commit Wi-Fi or device MQTT credentials.
+
+See [the Arduino MQTT bench guide](arduino_prototype/smart_aquarium_devkit/README.md) for Mosquitto LAN binding, Windows Firewall, device credential setup, Flutter debug configuration, and end-to-end test steps.
+
+This is still an experimental bench target, not production firmware. The local broker uses unencrypted MQTT and must stay on a trusted private LAN. The pump remains disabled by default. The prototype does not provide LTE fallback, durable offline telemetry buffering, TLS, physical actuator feedback, or production identity provisioning.
 
 ## Before production firmware integration
 
