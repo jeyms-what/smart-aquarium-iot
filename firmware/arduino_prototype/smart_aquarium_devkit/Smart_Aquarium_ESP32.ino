@@ -578,7 +578,22 @@ bool publishTelemetry() {
 
 // ============================================================
 // MQTT COMMAND ACKNOWLEDGEMENT
+// Persist one pending ACK in NVS and retry until broker PUBACK.
 // ============================================================
+bool flushPendingCommandAck() {
+  if (!mqttClient.connected()) return false;
+
+  String pending = storage.getString("pendingAck", "");
+  if (pending.length() == 0) return true;
+
+  bool ok = mqttClient.publish(commandAckTopic, pending, false, 1);
+  if (ok) {
+    storage.remove("pendingAck");
+  }
+
+  return ok;
+}
+
 void publishCommandAck(const char* commandId,
                        const char* status,
                        const char* resultKey,
@@ -607,12 +622,17 @@ void publishCommandAck(const char* commandId,
 
   doc["occurred_at"] = occurredAt;
 
-  char payload[600];
-  size_t length = serializeJson(doc, payload, sizeof(payload));
-  if (length == 0 || length >= sizeof(payload)) return;
+  String payload;
+  serializeJson(doc, payload);
 
-  bool ok = mqttClient.publish(commandAckTopic, payload, false, 1);
-  Serial.printf("Command ACK %s: %s\n", commandId, ok ? "published" : "FAILED");
+  // Save before attempting QoS 1 publish so a brief network failure does
+  // not silently discard the device acknowledgement.
+  storage.putString("pendingAck", payload);
+
+  bool ok = flushPendingCommandAck();
+  Serial.printf("Command ACK %s: %s\n",
+                commandId,
+                ok ? "broker acknowledged" : "queued for retry");
 }
 
 // ============================================================
@@ -854,7 +874,11 @@ void serviceNetwork() {
   }
 
   mqttClient.loop();
-  processQueuedMqttCommand();
+
+  // Flush any saved acknowledgement before executing another queued command.
+  if (flushPendingCommandAck()) {
+    processQueuedMqttCommand();
+  }
 
   if (!mqttWasConnected) {
     mqttWasConnected = true;
