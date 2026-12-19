@@ -287,7 +287,7 @@ From the repository root, run:
 .\scripts\setup-local-mqtt.ps1
 ```
 
-The script creates local MQTT accounts for the backend and the development device `aquarium_001`. Record the backend password temporarily; it must be entered in `backend/.env`.
+The script creates local MQTT accounts for the backend and the development device `aquarium_001`. Record the backend password temporarily for `backend/.env` and the device password for the local Arduino `secrets.h` file.
 
 The generated password file is ignored by Git and must not be committed. Save the `aquarium_001` device password locally; it is entered in the Arduino sketch's untracked `secrets.h` file.
 
@@ -388,6 +388,7 @@ flutter run `
   --dart-define=AQUARIUM_API_BASE_URL=http://127.0.0.1:8080 `
   --dart-define=AQUARIUM_API_DEV_TOKEN=YOUR_LOCAL_DEV_TOKEN `
   --dart-define=AQUARIUM_DEVICE_ID=aquarium_001
+  --dart-define=AQUARIUM_ENABLE_DEVICE_COMMANDS=true
 ```
 
 ### Android Emulator
@@ -399,6 +400,7 @@ flutter run `
   --dart-define=AQUARIUM_API_BASE_URL=http://10.0.2.2:8080 `
   --dart-define=AQUARIUM_API_DEV_TOKEN=YOUR_LOCAL_DEV_TOKEN `
   --dart-define=AQUARIUM_DEVICE_ID=aquarium_001
+  --dart-define=AQUARIUM_ENABLE_DEVICE_COMMANDS=true
 ```
 
 Replace the token placeholder locally. Never paste the token into GitHub, chat, screenshots, issue reports, or documentation.
