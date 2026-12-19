@@ -7,6 +7,7 @@ infra/mosquitto/passwordfile
 infra/mosquitto/*.pem
 infra/mosquitto/*.key
 infra/mosquitto/*.crt
+firmware/arduino_prototype/**/secrets.h
 
 # Node
 node_modules/

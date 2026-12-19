@@ -4,7 +4,7 @@
 
 AquaCare is an IoT aquarium monitoring, care, and control capstone project built around an ESP32, a Flutter Android application, a Node.js API, MQTT, and PostgreSQL.
 
-> **Project status: In development.** The current `main` branch is a software baseline, not a finished or hardware-verified aquarium system. The target is a demonstrable integrated MVP by **1 December 2026**.
+> **Project status: In development.** The original MVP target date was **1 December 2026**; as of **19 December 2026**, hardware integration and acceptance testing remain in progress. The repository does not yet represent a fully hardware-verified aquarium system.
 
 ## Table of contents
 
@@ -59,8 +59,9 @@ The following describes this feature branch. Changes remain subject to review an
 | Node.js API | Express server, health endpoint, bearer-token middleware, telemetry endpoint, and command API foundation |
 | MQTT | Backend subscriptions, telemetry validation/ingestion, event handling, command publishing, and command acknowledgments |
 | PostgreSQL | Initial schema for devices, telemetry samples, device events, and commands |
-| ESP32 firmware | Bootstrap only; initializes NVS and reports that hardware integration is pending |
-| Physical sensors and actuators | Not integrated or verified |
+| Official ESP-IDF firmware | Safe bootstrap only; initializes NVS and reports that hardware integration is pending |
+| Arduino IDE bench prototype | Experimental 30-pin DevKit sketch publishes repository-schema telemetry and handles expiring MQTT commands; physical integration and board compilation remain unverified |
+| Physical sensors and actuators | Standalone LCD, DS18B20, and SG90 tests reported by the user; combined operation and MQTT/backend/app path still require verification |
 | Mobile pump/feeder control | Kept locked in `main` until firmware execution and physical feedback are ready |
 | LTE, FCM, and direct SMS | Not integrated |
 | Offline event queue and bidirectional synchronization | Not complete |
@@ -124,6 +125,10 @@ smart-aquarium-iot/
 │   ├── team-responsibilities.md
 │   └── templates/
 ├── firmware/
+│   ├── arduino_prototype/
+│   │   └── smart_aquarium_devkit/
+│   │       ├── Smart_Aquarium_ESP32.ino # Experimental MQTT bench firmware
+│   │       └── secrets.example.h       # Copy locally to ignored secrets.h
 │   ├── main/
 │   │   └── main.c                 # Safe ESP-IDF bootstrap
 │   └── README.md
@@ -287,9 +292,9 @@ From the repository root, run:
 .\scripts\setup-local-mqtt.ps1
 ```
 
-The script creates local MQTT accounts for the backend and the development device `aquarium_001`. Record the backend password temporarily; it must be entered in `backend/.env`.
+The script creates local MQTT accounts for the backend and the development device `aquarium_001`. Record the backend password temporarily for `backend/.env` and the device password for the local Arduino `secrets.h` file.
 
-The generated password file is ignored by Git and must not be committed.
+The generated password file is ignored by Git and must not be committed. Save the `aquarium_001` device password locally; it is entered in the Arduino sketch's untracked `secrets.h` file.
 
 ### 2. Create the backend environment file
 
@@ -310,7 +315,20 @@ Generate a local development API token with Node.js:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-The example database URL and Docker Compose defaults are for local development only. Keep the database and broker bound to localhost. If you change the PostgreSQL password, update the Compose configuration and `DATABASE_URL` consistently.
+The database remains bound to localhost. Mosquitto also defaults to localhost, but the ESP32 needs LAN access to the broker. For a controlled bench test only, opt in to a private-LAN broker bind before starting Compose:
+
+```powershell
+$env:MQTT_BIND_ADDRESS = "0.0.0.0"
+# Keep this PowerShell window open; start the containers in step 3.
+```
+
+Then create a Windows Defender Firewall inbound rule for TCP 1883 on the **Private** profile and local subnet only (run PowerShell as Administrator):
+
+```powershell
+New-NetFirewallRule -DisplayName "AquaCare MQTT private LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 1883 -Profile Private -RemoteAddress LocalSubnet
+```
+
+Do not add a router port-forward or expose port 1883 to the public internet. To return the broker to loopback-only, remove the firewall rule and restart Compose without `MQTT_BIND_ADDRESS`. If you change the PostgreSQL password, update the Compose configuration and `DATABASE_URL` consistently.
 
 ### 3. Start PostgreSQL and Mosquitto
 
@@ -375,6 +393,7 @@ flutter run `
   --dart-define=AQUARIUM_API_BASE_URL=http://127.0.0.1:8080 `
   --dart-define=AQUARIUM_API_DEV_TOKEN=YOUR_LOCAL_DEV_TOKEN `
   --dart-define=AQUARIUM_DEVICE_ID=aquarium_001
+  --dart-define=AQUARIUM_ENABLE_DEVICE_COMMANDS=true
 ```
 
 ### Android Emulator
@@ -386,37 +405,49 @@ flutter run `
   --dart-define=AQUARIUM_API_BASE_URL=http://10.0.2.2:8080 `
   --dart-define=AQUARIUM_API_DEV_TOKEN=YOUR_LOCAL_DEV_TOKEN `
   --dart-define=AQUARIUM_DEVICE_ID=aquarium_001
+  --dart-define=AQUARIUM_ENABLE_DEVICE_COMMANDS=true
 ```
 
 Replace the token placeholder locally. Never paste the token into GitHub, chat, screenshots, issue reports, or documentation.
+
+The development command flag enables the feeder and pump buttons. The ESP32 remains authoritative: the current prototype rejects pump-ON while `ENABLE_PUMP=false`. Device command acknowledgements are not physical feedback; the app must show that state verification is unavailable.
 
 The Android debug manifest permits cleartext HTTP for this localhost development workflow. Do not copy that permission into a release manifest or expose this development API to the internet.
 
 ## Build the ESP32 firmware
 
-The current firmware is a safe ESP-IDF bootstrap. It initializes non-volatile storage (NVS) and logs that hardware integration is pending. It does **not** yet read sensors, connect Wi-Fi/MQTT, control a pump or feeder, or operate an LTE modem.
+### Official ESP-IDF baseline
+
+The official firmware in `firmware/main/main.c` remains a safe ESP-IDF bootstrap. It initializes NVS and logs that hardware integration is pending. It does **not** yet read sensors, connect to MQTT, control a pump or feeder, or operate an LTE modem.
 
 Before building or flashing:
 
-1. Confirm the exact ESP32 board model and revision.
+1. Confirm the exact ESP32 board/module model and chip family.
 2. Check the board's official schematic and datasheet.
-3. Confirm the target chip family and select the matching ESP-IDF target.
+3. Select the matching ESP-IDF target; use `esp32s3` only if the physical chip is confirmed as ESP32-S3.
 4. Confirm the actual COM port and use a data-capable USB cable.
 
-Open the ESP-IDF terminal, navigate to `firmware/`, then select the target that matches the confirmed board. For example, use `esp32s3` **only if the physical board is an ESP32-S3**:
+Open the ESP-IDF terminal, navigate to `firmware/`, then run (replace the example target with the confirmed target):
 
 ```powershell
-idf.py set-target esp32s3
+idf.py set-target <confirmed-target>
 idf.py build
-```
-
-Flash only after confirming the target and serial port:
-
-```powershell
 idf.py -p COMx flash monitor
 ```
 
-See [firmware/README.md](firmware/README.md) for hardware integration precautions.
+### Experimental Arduino IDE bench prototype
+
+A separate Arduino sketch is provided for the reported 30-pin ESP32 DevKit / CP2102 breadboard setup:
+
+`firmware/arduino_prototype/smart_aquarium_devkit/Smart_Aquarium_ESP32.ino`
+
+Install **hd44780 by Bill Perry**, **OneWire**, **DallasTemperature**, **ESP32Servo**, **MQTT by 256dpi**, and **ArduinoJson** from Arduino IDE Library Manager. Copy `secrets.example.h` to an untracked `secrets.h` and enter your Wi-Fi, MQTT device credentials, and the PC's private IPv4 address. Select the actual board and COM port, then follow the adjacent [MQTT prototype setup guide](firmware/arduino_prototype/smart_aquarium_devkit/README.md).
+
+The sketch publishes the repository's telemetry schema to Mosquitto and consumes expiring commands from the existing backend. The end-to-end path is ESP32 → MQTT → Node.js/PostgreSQL → REST API → Flutter. This remains an experimental bench target; the official ESP-IDF bootstrap is unchanged. The Mosquitto port defaults to loopback and must be explicitly bound to the private LAN with a restrictive host firewall rule for ESP32 testing.
+
+The sketch keeps the pump disabled by default. Do not enable it until the pump driver, supply, protection, plumbing, and safe behavior are verified. Analog sensor outputs must be measured and kept within the ESP32 ADC input range. pH and TDS require calibration; turbidity is reported as voltage until calibrated. Device acknowledgements do not verify physical food delivery or pump flow.
+
+See [firmware/README.md](firmware/README.md) for the separation between the two firmware tracks and [firmware/arduino_prototype/smart_aquarium_devkit/README.md](firmware/arduino_prototype/smart_aquarium_devkit/README.md) for prototype-specific details.
 
 ## Testing and continuous integration
 
@@ -488,6 +519,7 @@ Open a pull request on GitHub with `main` as the base branch. Include a summary,
 - If a credential is accidentally published, revoke or rotate it immediately. Removing it from the latest commit does not make an exposed credential safe again.
 - The current bearer-token setup is for local development only. Do not use it for a public deployment or release APK.
 - Do not expose the development API or MQTT broker directly to the public internet.
+- The experimental Arduino bench prototype uses authenticated but unencrypted MQTT on a trusted private LAN; the development broker must not be port-forwarded or exposed to the public internet.
 - Use TLS and unique device credentials before production deployment.
 - Do not energize a pump, motor, feeder, or relay until its voltage/current ratings, driver circuit, isolation, protection, wiring, and safe boot behavior have been verified.
 - Do not power an LTE modem from the ESP32 3.3 V pin unless the exact module's power requirements and supply design explicitly support it.
@@ -508,6 +540,7 @@ Open a pull request on GitHub with `main` as the base branch. Include a summary,
 | [Fish care guidance](docs/fish-care-guidance.md) | Species ranges, source references, care notes, and assessment limitations |
 | [Acceptance tests](docs/acceptance-tests.md) | Test procedures and evidence requirements |
 | [Team responsibilities](docs/team-responsibilities.md) | Team roles and collaboration expectations |
+| [Arduino bench prototype](firmware/arduino_prototype/smart_aquarium_devkit/README.md) | Experimental DevKit wiring, calibration, local test API, and limitations |\n| [Arduino MQTT bench guide](firmware/arduino_prototype/smart_aquarium_devkit/README.md) | ESP32 setup, MQTT, device credentials, and end-to-end test steps |
 | [Changelog](CHANGELOG.md) | Version history |
 
 ## Roadmap

@@ -2,6 +2,9 @@
 
 ## 0.4.0 — Unreleased
 
+- Added a separate experimental Arduino IDE bench sketch for the reported 30-pin ESP32 DevKit, including hd44780 LCD updates, asynchronous DS18B20 sampling, non-blocking SG90 feeding, repository-schema MQTT telemetry, expiring MQTT command handling, QoS 1 acknowledgements, and a disabled-by-default pump.
+- Added an opt-in private-LAN Mosquitto port binding, local secrets template, Windows Firewall/setup instructions, and end-to-end MQTT/backend/Flutter bench-test documentation. The official ESP-IDF bootstrap remains unchanged.
+
 - Added a dedicated Fish Care tab with Betta, Neon Tetra, Goldfish, and Guppy starter profiles.
 - Added local SQLite persistence for the selected fish species without migrating the telemetry database.
 - Added conservative comparison of valid, fresh temperature and pH telemetry against sourced care-guide ranges.
