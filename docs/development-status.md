@@ -64,6 +64,17 @@ These are user-provided observations from screenshots, not tests executed in thi
 
 ## Current next gate
 
+### Arduino MQTT end-to-end verification
+
+1. Create the backend and `aquarium_001` MQTT credentials with `.\\scripts\\setup-local-mqtt.ps1`; store each credential only in its local configuration.
+2. Configure `backend/.env`, opt in to the private-LAN Mosquitto bind, restrict TCP/1883 with the host firewall, and start Docker plus the backend.
+3. Copy `secrets.example.h` to ignored `secrets.h`, enter the 2.4 GHz Wi-Fi details, PC LAN IPv4 address, and device MQTT password, then upload the Arduino sketch.
+4. Confirm NTP/MQTT connection and telemetry ingestion. Verify the API's latest readings and the Flutter dashboard.
+5. Send `FEED_NOW` from AquaCare and confirm the backend receives the device ACK; keep pump ON disabled until the pump driver and plumbing are verified.
+6. Record Arduino compiler output, serial logs, backend logs, API response, app screenshots, calibration results, and any failures. Do not mark physical actuation as verified without independent feedback.
+
+The Arduino prototype has not been compiled against the user's exact installed core/libraries or tested through the full end-to-end path in this environment.
+
 1. Review and merge the species-care pull request after its CI result and diff have been checked.
 2. In the existing local checkout, fetch the merged changes and update the `mobile/` project.
 3. Run `flutter pub get`, `flutter analyze --fatal-infos`, and `flutter test` from `mobile/`.
