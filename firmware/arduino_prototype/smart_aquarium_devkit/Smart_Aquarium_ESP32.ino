@@ -8,6 +8,7 @@
 #include <time.h>
 #include <math.h>
 #include <string.h>
+#include <esp_system.h>
 #include <hd44780.h>
 #include <hd44780ioClass/hd44780_I2Cexp.h>
 #include <OneWire.h>
@@ -148,6 +149,16 @@ bool timeSyncRequested = false;
 bool mqttWasConnected = false;
 
 uint64_t telemetrySequence = 0;
+
+// MQTT library callbacks must only enqueue messages. Command execution
+// and QoS 1 acknowledgements happen after mqttClient.loop() returns.
+constexpr uint8_t MQTT_COMMAND_QUEUE_DEPTH = 4;
+constexpr size_t MQTT_COMMAND_BUFFER_SIZE = 768;
+char mqttCommandQueue[MQTT_COMMAND_QUEUE_DEPTH][MQTT_COMMAND_BUFFER_SIZE];
+uint8_t mqttQueueHead = 0;
+uint8_t mqttQueueTail = 0;
+uint8_t mqttQueueCount = 0;
+uint32_t mqttQueueDrops = 0;
 
 // ============================================================
 // TIME / NTP
@@ -607,11 +618,28 @@ void publishCommandAck(const char* commandId,
 // ============================================================
 // MQTT COMMAND VALIDATION / EXECUTION
 // ============================================================
-void handleMqttMessage(String &topic, String &payload) {
+void enqueueMqttMessage(String &topic, String &payload) {
   if (topic != String(commandTopic)) return;
 
+  if (payload.length() >= MQTT_COMMAND_BUFFER_SIZE ||
+      mqttQueueCount >= MQTT_COMMAND_QUEUE_DEPTH) {
+    mqttQueueDrops++;
+    Serial.println("MQTT command queue full/oversized; command was not queued.");
+    return;
+  }
+
+  payload.toCharArray(
+    mqttCommandQueue[mqttQueueTail],
+    MQTT_COMMAND_BUFFER_SIZE
+  );
+
+  mqttQueueTail = (mqttQueueTail + 1) % MQTT_COMMAND_QUEUE_DEPTH;
+  mqttQueueCount++;
+}
+
+void processMqttCommandPayload(const char* rawPayload) {
   StaticJsonDocument<768> doc;
-  DeserializationError error = deserializeJson(doc, payload);
+  DeserializationError error = deserializeJson(doc, rawPayload);
 
   if (error) {
     Serial.printf("Rejected malformed command JSON: %s\n", error.c_str());
@@ -731,6 +759,19 @@ void handleMqttMessage(String &topic, String &payload) {
   publishCommandAck(commandId, "rejected", "reason", "unsupported_command");
 }
 
+void processQueuedMqttCommand() {
+  if (mqttQueueCount == 0) return;
+
+  char payload[MQTT_COMMAND_BUFFER_SIZE];
+  strncpy(payload, mqttCommandQueue[mqttQueueHead], sizeof(payload) - 1);
+  payload[sizeof(payload) - 1] = '\\0';
+
+  mqttQueueHead = (mqttQueueHead + 1) % MQTT_COMMAND_QUEUE_DEPTH;
+  mqttQueueCount--;
+
+  processMqttCommandPayload(payload);
+}
+
 // ============================================================
 // MQTT CONNECTION
 // ============================================================
@@ -754,14 +795,13 @@ bool connectMqtt() {
   Serial.printf("Connecting to MQTT broker %s:%u...\n",
                 MQTT_BROKER_HOST, MQTT_BROKER_PORT);
 
+  // 256dpi Arduino MQTT configures the LWT before CONNECT.
+  mqttClient.setWill(availabilityTopic, "offline", true, 1);
+
   bool connected = mqttClient.connect(
     MQTT_CLIENT_ID,
     MQTT_DEVICE_USERNAME,
-    MQTT_DEVICE_PASSWORD,
-    availabilityTopic,
-    1,       // Last-will QoS
-    true,    // Retained last will
-    "offline"
+    MQTT_DEVICE_PASSWORD
   );
 
   if (!connected) {
@@ -814,6 +854,7 @@ void serviceNetwork() {
   }
 
   mqttClient.loop();
+  processQueuedMqttCommand();
 
   if (!mqttWasConnected) {
     mqttWasConnected = true;
@@ -901,7 +942,7 @@ void setup() {
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   lastWiFiAttempt = now;
   mqttClient.begin(MQTT_BROKER_HOST, MQTT_BROKER_PORT, networkClient);
-  mqttClient.onMessage(handleMqttMessage);
+  mqttClient.onMessage(enqueueMqttMessage);
   mqttClient.setOptions(30, true, 5000);
 
   Serial.println("----------------------------------------");
