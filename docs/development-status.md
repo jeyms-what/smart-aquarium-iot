@@ -1,8 +1,12 @@
 # Development status — version 0.4.0 feature branch
 
-Last updated: 16 November 2026.
+Last updated: 19 December 2026.
 
 ## Completed in the repository
+
+- Added a separate experimental Arduino IDE bench prototype for the reported 30-pin ESP32 DevKit; the official ESP-IDF bootstrap remains unchanged.
+- Prototype sketch includes hd44780 LCD rendering with change-only line updates, asynchronous DS18B20 conversion, non-blocking SG90 feeder timing, HC-SR04 level sampling, analog TDS/pH/turbidity inputs, Wi-Fi reconnect handling, and local HTTP bench-test routes.
+- Pump output is disabled by default; pH/TDS calibration and analog-output voltage verification remain required.
 
 - Single-software-developer work model and supporting hardware/QA responsibilities documented.
 - Flutter shell with dashboard, controls, fish care, history, and settings sections.
@@ -21,6 +25,11 @@ Last updated: 16 November 2026.
 
 ## Evidence reported from the user's PC
 
+- User reports that the standalone hd44780 LCD test now displays correctly.
+- User reports a standalone DS18B20 test returned a stable reading (32.19 °C in the supplied Serial Monitor screenshot); this is a single observed reading, not a calibration result.
+- User reports that the SG90 standalone movement test works. The combined sensor/servo/LCD system still requires regression testing, especially for supply sag or LCD flicker during servo movement.
+- These prototype observations are user-reported; they were not reproduced in this development environment.
+
 - Flutter 3.47.9 stable and Dart 3.13.7 detected by `flutter doctor -v`.
 - Windows 11 and Android SDK 36.0.0 detected.
 - Android SDK licenses accepted.
@@ -32,6 +41,11 @@ Last updated: 16 November 2026.
 These are user-provided observations from screenshots, not tests executed in this development container.
 
 ## Not yet verified
+
+- Arduino prototype compilation against the user's exact Arduino-ESP32 core and installed library versions.
+- Combined all-sensor operation and LCD stability while the servo moves; power integrity under servo load.
+- Actual Wi-Fi/local HTTP behavior on the physical device and direct app/backend integration. The current local HTTP routes are bench-test-only and do not implement the MQTT/API contract.
+- Analog-output maximum voltages and divider ratios for the exact TDS, pH, and turbidity boards; pH/TDS calibration; turbidity NTU calibration.
 
 - New fish-care feature branch: Flutter analyze/test and GitHub Actions CI result pending.
 - Fish-care profile persistence on physical Android device pending.
