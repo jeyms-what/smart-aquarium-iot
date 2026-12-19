@@ -59,7 +59,7 @@ The following describes this feature branch. Changes remain subject to review an
 | Node.js API | Express server, health endpoint, bearer-token middleware, telemetry endpoint, and command API foundation |
 | MQTT | Backend subscriptions, telemetry validation/ingestion, event handling, command publishing, and command acknowledgments |
 | PostgreSQL | Initial schema for devices, telemetry samples, device events, and commands |
-| ESP32 firmware | Bootstrap only; initializes NVS and reports that hardware integration is pending |
+| Official ESP-IDF firmware | Safe bootstrap only; initializes NVS and reports that hardware integration is pending |\n| Arduino IDE bench prototype | Experimental 30-pin DevKit sketch under `firmware/arduino_prototype/`; local HTTP routes are for LAN bench tests and are not the production MQTT/backend/mobile integration |
 | Physical sensors and actuators | Not integrated or verified |
 | Mobile pump/feeder control | Kept locked in `main` until firmware execution and physical feedback are ready |
 | LTE, FCM, and direct SMS | Not integrated |
@@ -394,29 +394,38 @@ The Android debug manifest permits cleartext HTTP for this localhost development
 
 ## Build the ESP32 firmware
 
-The current firmware is a safe ESP-IDF bootstrap. It initializes non-volatile storage (NVS) and logs that hardware integration is pending. It does **not** yet read sensors, connect Wi-Fi/MQTT, control a pump or feeder, or operate an LTE modem.
+### Official ESP-IDF baseline
+
+The official firmware in `firmware/main/main.c` remains a safe ESP-IDF bootstrap. It initializes NVS and logs that hardware integration is pending. It does **not** yet read sensors, connect to MQTT, control a pump or feeder, or operate an LTE modem.
 
 Before building or flashing:
 
-1. Confirm the exact ESP32 board model and revision.
+1. Confirm the exact ESP32 board/module model and chip family.
 2. Check the board's official schematic and datasheet.
-3. Confirm the target chip family and select the matching ESP-IDF target.
+3. Select the matching ESP-IDF target; use `esp32s3` only if the physical chip is confirmed as ESP32-S3.
 4. Confirm the actual COM port and use a data-capable USB cable.
 
-Open the ESP-IDF terminal, navigate to `firmware/`, then select the target that matches the confirmed board. For example, use `esp32s3` **only if the physical board is an ESP32-S3**:
+Open the ESP-IDF terminal, navigate to `firmware/`, then run (replace the example target with the confirmed target):
 
 ```powershell
-idf.py set-target esp32s3
+idf.py set-target <confirmed-target>
 idf.py build
-```
-
-Flash only after confirming the target and serial port:
-
-```powershell
 idf.py -p COMx flash monitor
 ```
 
-See [firmware/README.md](firmware/README.md) for hardware integration precautions.
+### Experimental Arduino IDE bench prototype
+
+A separate Arduino sketch is provided for the reported 30-pin ESP32 DevKit / CP2102 breadboard setup:
+
+`firmware/arduino_prototype/smart_aquarium_devkit/Smart_Aquarium_ESP32.ino`
+
+Install **hd44780 by Bill Perry**, **OneWire**, **DallasTemperature**, and **ESP32Servo** from Arduino IDE Library Manager. The Wi-Fi and WebServer libraries come from the Espressif Arduino-ESP32 board package. Select the actual board and COM port, then follow the adjacent [prototype wiring and setup guide](firmware/arduino_prototype/smart_aquarium_devkit/README.md).
+
+This is a **bench prototype only**. Its local HTTP routes (`/api/status`, `/api/feed`, and `/api/pump/*`) are not the repository's versioned Node.js API/MQTT contract and are not directly integrated with the current Flutter app. The production integration path remains ESP32 → MQTT → Node.js/API → Flutter, as documented in [docs/architecture.md](docs/architecture.md) and [docs/mqtt-contract.md](docs/mqtt-contract.md).
+
+The sketch keeps the pump disabled by default. Do not enable it until the pump driver, supply, protection, plumbing, and safe behavior are verified. Analog sensor outputs must be measured and kept within the ESP32 ADC input range. pH and TDS require calibration; turbidity is reported as voltage until calibrated.
+
+See [firmware/README.md](firmware/README.md) for the separation between the two firmware tracks and [firmware/arduino_prototype/smart_aquarium_devkit/README.md](firmware/arduino_prototype/smart_aquarium_devkit/README.md) for prototype-specific details.
 
 ## Testing and continuous integration
 
@@ -487,7 +496,7 @@ Open a pull request on GitHub with `main` as the base branch. Include a summary,
 - This repository is public. Never commit `.env`, API tokens, passwords, Wi-Fi credentials, private keys, certificates, or generated MQTT password files.
 - If a credential is accidentally published, revoke or rotate it immediately. Removing it from the latest commit does not make an exposed credential safe again.
 - The current bearer-token setup is for local development only. Do not use it for a public deployment or release APK.
-- Do not expose the development API or MQTT broker directly to the public internet.
+- Do not expose the development API or MQTT broker directly to the public internet.\n- The experimental Arduino bench sketch has an unauthenticated local HTTP server; use it only on a trusted isolated LAN and never port-forward or expose it to the public internet.
 - Use TLS and unique device credentials before production deployment.
 - Do not energize a pump, motor, feeder, or relay until its voltage/current ratings, driver circuit, isolation, protection, wiring, and safe boot behavior have been verified.
 - Do not power an LTE modem from the ESP32 3.3 V pin unless the exact module's power requirements and supply design explicitly support it.
@@ -508,7 +517,7 @@ Open a pull request on GitHub with `main` as the base branch. Include a summary,
 | [Fish care guidance](docs/fish-care-guidance.md) | Species ranges, source references, care notes, and assessment limitations |
 | [Acceptance tests](docs/acceptance-tests.md) | Test procedures and evidence requirements |
 | [Team responsibilities](docs/team-responsibilities.md) | Team roles and collaboration expectations |
-| [Changelog](CHANGELOG.md) | Version history |
+| [Arduino bench prototype](firmware/arduino_prototype/smart_aquarium_devkit/README.md) | Experimental DevKit wiring, calibration, local test API, and limitations |\n| [Changelog](CHANGELOG.md) | Version history |
 
 ## Roadmap
 
