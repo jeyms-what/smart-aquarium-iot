@@ -314,7 +314,7 @@ The database remains bound to localhost. Mosquitto also defaults to localhost, b
 
 ```powershell
 $env:MQTT_BIND_ADDRESS = "0.0.0.0"
-.\\scripts\\start-local-stack.ps1
+# Keep this PowerShell window open; start the containers in step 3.
 ```
 
 Then create a Windows Defender Firewall inbound rule for TCP 1883 on the **Private** profile and local subnet only (run PowerShell as Administrator):
@@ -402,6 +402,8 @@ flutter run `
 ```
 
 Replace the token placeholder locally. Never paste the token into GitHub, chat, screenshots, issue reports, or documentation.
+
+The development command flag enables the feeder and pump buttons. The ESP32 remains authoritative: the current prototype rejects pump-ON while `ENABLE_PUMP=false`. Device command acknowledgements are not physical feedback; the app must show that state verification is unavailable.
 
 The Android debug manifest permits cleartext HTTP for this localhost development workflow. Do not copy that permission into a release manifest or expose this development API to the internet.
 
@@ -509,7 +511,8 @@ Open a pull request on GitHub with `main` as the base branch. Include a summary,
 - This repository is public. Never commit `.env`, API tokens, passwords, Wi-Fi credentials, private keys, certificates, or generated MQTT password files.
 - If a credential is accidentally published, revoke or rotate it immediately. Removing it from the latest commit does not make an exposed credential safe again.
 - The current bearer-token setup is for local development only. Do not use it for a public deployment or release APK.
-- Do not expose the development API or MQTT broker directly to the public internet.\n- The experimental Arduino bench sketch has an unauthenticated local HTTP server; use it only on a trusted isolated LAN and never port-forward or expose it to the public internet.
+- Do not expose the development API or MQTT broker directly to the public internet.
+- The experimental Arduino bench prototype uses authenticated but unencrypted MQTT on a trusted private LAN; the development broker must not be port-forwarded or exposed to the public internet.
 - Use TLS and unique device credentials before production deployment.
 - Do not energize a pump, motor, feeder, or relay until its voltage/current ratings, driver circuit, isolation, protection, wiring, and safe boot behavior have been verified.
 - Do not power an LTE modem from the ESP32 3.3 V pin unless the exact module's power requirements and supply design explicitly support it.
