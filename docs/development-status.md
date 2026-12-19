@@ -5,7 +5,7 @@ Last updated: 19 December 2026.
 ## Completed in the repository
 
 - Added a separate experimental Arduino IDE bench prototype for the reported 30-pin ESP32 DevKit; the official ESP-IDF bootstrap remains unchanged.
-- Prototype sketch includes hd44780 LCD rendering with change-only line updates, asynchronous DS18B20 conversion, non-blocking SG90 feeder timing, HC-SR04 level sampling, analog TDS/pH/turbidity inputs, Wi-Fi reconnect handling, and local HTTP bench-test routes.
+- Prototype sketch includes hd44780 LCD rendering with change-only line updates, asynchronous DS18B20 conversion, non-blocking SG90 feeder timing, HC-SR04 level sampling, analog TDS/pH/turbidity inputs, Wi-Fi/NTP, repository-schema MQTT telemetry, expiring command handling, and QoS 1 acknowledgements.
 - Pump output is disabled by default; pH/TDS calibration and analog-output voltage verification remain required.
 
 - Single-software-developer work model and supporting hardware/QA responsibilities documented.
@@ -44,7 +44,7 @@ These are user-provided observations from screenshots, not tests executed in thi
 
 - Arduino prototype compilation against the user's exact Arduino-ESP32 core and installed library versions.
 - Combined all-sensor operation and LCD stability while the servo moves; power integrity under servo load.
-- Actual Wi-Fi/local HTTP behavior on the physical device and direct app/backend integration. The current local HTTP routes are bench-test-only and do not implement the MQTT/API contract.
+- Arduino firmware compilation on the user's exact Arduino-ESP32 core and installed libraries; MQTT connection and telemetry ingestion on the physical prototype; command/ACK round-trip through backend and Flutter.
 - Analog-output maximum voltages and divider ratios for the exact TDS, pH, and turbidity boards; pH/TDS calibration; turbidity NTU calibration.
 
 - New fish-care feature branch: Flutter analyze/test and GitHub Actions CI result pending.
@@ -57,9 +57,9 @@ These are user-provided observations from screenshots, not tests executed in thi
 - Android debug build and physical-phone launch.
 - SQLite read/write on Android.
 - Local API reachability from Android through ADB reverse.
-- Backend database and MQTT runtime.
+- Backend database and MQTT runtime on the user's PC; broker LAN binding and Windows Firewall setup.
 - Actual ESP32 telemetry or any physical sensor readings.
-- Pump/feeder actuation or feedback.
+- Pump operation remains disabled; independent physical feedback for pump flow and food delivery is not installed.
 - LTE, FCM, SMS, failover, offline synchronization, AI recommendations, or production authentication.
 
 ## Current next gate
