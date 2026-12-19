@@ -4,7 +4,7 @@
 
 AquaCare is an IoT aquarium monitoring, care, and control capstone project built around an ESP32, a Flutter Android application, a Node.js API, MQTT, and PostgreSQL.
 
-> **Project status: In development.** The current `main` branch is a software baseline, not a finished or hardware-verified aquarium system. The target is a demonstrable integrated MVP by **1 December 2026**.
+> **Project status: In development.** The original MVP target date was **1 December 2026**; as of **19 December 2026**, hardware integration and acceptance testing remain in progress. The repository does not yet represent a fully hardware-verified aquarium system.
 
 ## Table of contents
 
@@ -59,8 +59,9 @@ The following describes this feature branch. Changes remain subject to review an
 | Node.js API | Express server, health endpoint, bearer-token middleware, telemetry endpoint, and command API foundation |
 | MQTT | Backend subscriptions, telemetry validation/ingestion, event handling, command publishing, and command acknowledgments |
 | PostgreSQL | Initial schema for devices, telemetry samples, device events, and commands |
-| Official ESP-IDF firmware | Safe bootstrap only; initializes NVS and reports that hardware integration is pending |\n| Arduino IDE bench prototype | Experimental 30-pin DevKit sketch under `firmware/arduino_prototype/`; local HTTP routes are for LAN bench tests and are not the production MQTT/backend/mobile integration |
-| Physical sensors and actuators | Not integrated or verified |
+| Official ESP-IDF firmware | Safe bootstrap only; initializes NVS and reports that hardware integration is pending |
+| Arduino IDE bench prototype | Experimental 30-pin DevKit sketch publishes repository-schema telemetry and handles expiring MQTT commands; physical integration and board compilation remain unverified |
+| Physical sensors and actuators | Standalone LCD, DS18B20, and SG90 tests reported by the user; combined operation and MQTT/backend/app path still require verification |
 | Mobile pump/feeder control | Kept locked in `main` until firmware execution and physical feedback are ready |
 | LTE, FCM, and direct SMS | Not integrated |
 | Offline event queue and bidirectional synchronization | Not complete |
@@ -124,6 +125,10 @@ smart-aquarium-iot/
 │   ├── team-responsibilities.md
 │   └── templates/
 ├── firmware/
+│   ├── arduino_prototype/
+│   │   └── smart_aquarium_devkit/
+│   │       ├── Smart_Aquarium_ESP32.ino # Experimental MQTT bench firmware
+│   │       └── secrets.example.h       # Copy locally to ignored secrets.h
 │   ├── main/
 │   │   └── main.c                 # Safe ESP-IDF bootstrap
 │   └── README.md
