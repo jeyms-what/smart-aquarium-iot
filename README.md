@@ -289,7 +289,7 @@ From the repository root, run:
 
 The script creates local MQTT accounts for the backend and the development device `aquarium_001`. Record the backend password temporarily; it must be entered in `backend/.env`.
 
-The generated password file is ignored by Git and must not be committed.
+The generated password file is ignored by Git and must not be committed. Save the `aquarium_001` device password locally; it is entered in the Arduino sketch's untracked `secrets.h` file.
 
 ### 2. Create the backend environment file
 
@@ -310,7 +310,20 @@ Generate a local development API token with Node.js:
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-The example database URL and Docker Compose defaults are for local development only. Keep the database and broker bound to localhost. If you change the PostgreSQL password, update the Compose configuration and `DATABASE_URL` consistently.
+The database remains bound to localhost. Mosquitto also defaults to localhost, but the ESP32 needs LAN access to the broker. For a controlled bench test only, opt in to a private-LAN broker bind before starting Compose:
+
+```powershell
+$env:MQTT_BIND_ADDRESS = "0.0.0.0"
+.\\scripts\\start-local-stack.ps1
+```
+
+Then create a Windows Defender Firewall inbound rule for TCP 1883 on the **Private** profile and local subnet only (run PowerShell as Administrator):
+
+```powershell
+New-NetFirewallRule -DisplayName "AquaCare MQTT private LAN" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 1883 -Profile Private -RemoteAddress LocalSubnet
+```
+
+Do not add a router port-forward or expose port 1883 to the public internet. To return the broker to loopback-only, remove the firewall rule and restart Compose without `MQTT_BIND_ADDRESS`. If you change the PostgreSQL password, update the Compose configuration and `DATABASE_URL` consistently.
 
 ### 3. Start PostgreSQL and Mosquitto
 
@@ -419,11 +432,11 @@ A separate Arduino sketch is provided for the reported 30-pin ESP32 DevKit / CP2
 
 `firmware/arduino_prototype/smart_aquarium_devkit/Smart_Aquarium_ESP32.ino`
 
-Install **hd44780 by Bill Perry**, **OneWire**, **DallasTemperature**, and **ESP32Servo** from Arduino IDE Library Manager. The Wi-Fi and WebServer libraries come from the Espressif Arduino-ESP32 board package. Select the actual board and COM port, then follow the adjacent [prototype wiring and setup guide](firmware/arduino_prototype/smart_aquarium_devkit/README.md).
+Install **hd44780 by Bill Perry**, **OneWire**, **DallasTemperature**, **ESP32Servo**, **MQTT by 256dpi**, and **ArduinoJson** from Arduino IDE Library Manager. Copy `secrets.example.h` to an untracked `secrets.h` and enter your Wi-Fi, MQTT device credentials, and the PC's private IPv4 address. Select the actual board and COM port, then follow the adjacent [MQTT prototype setup guide](firmware/arduino_prototype/smart_aquarium_devkit/README.md).
 
-This is a **bench prototype only**. Its local HTTP routes (`/api/status`, `/api/feed`, and `/api/pump/*`) are not the repository's versioned Node.js API/MQTT contract and are not directly integrated with the current Flutter app. The production integration path remains ESP32 → MQTT → Node.js/API → Flutter, as documented in [docs/architecture.md](docs/architecture.md) and [docs/mqtt-contract.md](docs/mqtt-contract.md).
+The sketch publishes the repository's telemetry schema to Mosquitto and consumes expiring commands from the existing backend. The end-to-end path is ESP32 → MQTT → Node.js/PostgreSQL → REST API → Flutter. This remains an experimental bench target; the official ESP-IDF bootstrap is unchanged. The Mosquitto port defaults to loopback and must be explicitly bound to the private LAN with a restrictive host firewall rule for ESP32 testing.
 
-The sketch keeps the pump disabled by default. Do not enable it until the pump driver, supply, protection, plumbing, and safe behavior are verified. Analog sensor outputs must be measured and kept within the ESP32 ADC input range. pH and TDS require calibration; turbidity is reported as voltage until calibrated.
+The sketch keeps the pump disabled by default. Do not enable it until the pump driver, supply, protection, plumbing, and safe behavior are verified. Analog sensor outputs must be measured and kept within the ESP32 ADC input range. pH and TDS require calibration; turbidity is reported as voltage until calibrated. Device acknowledgements do not verify physical food delivery or pump flow.
 
 See [firmware/README.md](firmware/README.md) for the separation between the two firmware tracks and [firmware/arduino_prototype/smart_aquarium_devkit/README.md](firmware/arduino_prototype/smart_aquarium_devkit/README.md) for prototype-specific details.
 
@@ -517,7 +530,8 @@ Open a pull request on GitHub with `main` as the base branch. Include a summary,
 | [Fish care guidance](docs/fish-care-guidance.md) | Species ranges, source references, care notes, and assessment limitations |
 | [Acceptance tests](docs/acceptance-tests.md) | Test procedures and evidence requirements |
 | [Team responsibilities](docs/team-responsibilities.md) | Team roles and collaboration expectations |
-| [Arduino bench prototype](firmware/arduino_prototype/smart_aquarium_devkit/README.md) | Experimental DevKit wiring, calibration, local test API, and limitations |\n| [Changelog](CHANGELOG.md) | Version history |
+| [Arduino bench prototype](firmware/arduino_prototype/smart_aquarium_devkit/README.md) | Experimental DevKit wiring, calibration, local test API, and limitations |\n| [Arduino MQTT bench guide](firmware/arduino_prototype/smart_aquarium_devkit/README.md) | ESP32 setup, MQTT, device credentials, and end-to-end test steps |
+| [Changelog](CHANGELOG.md) | Version history |
 
 ## Roadmap
 
