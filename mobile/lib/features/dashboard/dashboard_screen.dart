@@ -84,7 +84,7 @@ class DashboardScreen extends StatelessWidget {
                     const _SectionHeading(
                       eyebrow: 'LIVE TELEMETRY',
                       title: 'Water conditions',
-                      trailing: '3 SENSORS',
+                      trailing: '4 SENSORS',
                     ),
                     const SizedBox(height: 12),
                     LayoutBuilder(
@@ -107,21 +107,31 @@ class DashboardScreen extends StatelessWidget {
                             SizedBox(
                               width: cardWidth,
                               child: _MeasurementCard(
-                                title: 'Water level',
-                                unit: 'cm',
-                                icon: Icons.water_drop_rounded,
-                                accent: const Color(0xFF43C6E8),
-                                reading: snapshot.readingFor('water_level'),
+                                title: 'TDS',
+                                unit: 'ppm',
+                                icon: Icons.science_rounded,
+                                accent: const Color(0xFF65D6A6),
+                                reading: snapshot.readingFor('tds'),
                               ),
                             ),
                             SizedBox(
                               width: cardWidth,
                               child: _MeasurementCard(
-                                title: 'Turbidity',
-                                unit: 'NTU or raw ADC',
+                                title: 'Water distance',
+                                unit: 'cm',
+                                icon: Icons.water_drop_rounded,
+                                accent: const Color(0xFF43C6E8),
+                                reading: snapshot.readingFor('water_distance'),
+                              ),
+                            ),
+                            SizedBox(
+                              width: cardWidth,
+                              child: _MeasurementCard(
+                                title: 'Turbidity voltage',
+                                unit: 'V',
                                 icon: Icons.blur_on_rounded,
                                 accent: const Color(0xFF9D9AFF),
-                                reading: snapshot.readingFor('turbidity'),
+                                reading: snapshot.readingFor('turbidity_voltage'),
                               ),
                             ),
                           ],
