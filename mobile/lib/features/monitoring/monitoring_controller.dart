@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/config/app_config.dart';
 import '../../data/models/telemetry_reading.dart';
+import '../../data/remote/blynk_api_client.dart';
 import '../../data/repositories/aquarium_repository.dart';
 
 enum MonitoringSource {
@@ -36,12 +38,21 @@ class MonitoringSnapshot {
 }
 
 class MonitoringController extends ChangeNotifier {
-  factory MonitoringController({AquariumRepository? repository}) =>
-      MonitoringController._(repository);
+  factory MonitoringController({
+    AquariumRepository? repository,
+    BlynkApiClient? blynkClient,
+  }) =>
+      MonitoringController._(
+        repository,
+        blynkClient ??
+            BlynkApiClient(authToken: AppConfig.blynkAuthToken),
+      );
 
-  MonitoringController._(this._repository);
+  MonitoringController._(this._repository, this._blynkClient);
 
   final AquariumRepository? _repository;
+  final BlynkApiClient _blynkClient;
+  Timer? _blynkPollTimer;
   MonitoringSnapshot _snapshot = const MonitoringSnapshot();
   bool _isRefreshing = false;
   bool _initialized = false;
@@ -49,7 +60,7 @@ class MonitoringController extends ChangeNotifier {
   MonitoringSnapshot get snapshot => _snapshot;
   bool get isRefreshing => _isRefreshing;
   bool get isInitialized => _initialized;
-  bool get remoteConfigured => _repository?.remoteConfigured ?? false;
+  bool get remoteConfigured => _blynkClient.isConfigured || (_repository?.remoteConfigured ?? false);
   AquariumRepository? get repository => _repository;
 
   Future<void> initialize() async {
@@ -90,7 +101,17 @@ class MonitoringController extends ChangeNotifier {
       notifyListeners();
     }
 
-    if (repository.remoteConfigured) {
+    if (_blynkClient.isConfigured) {
+      // Blynk provides current values but not sensor timestamps. Poll gently
+      // and preserve the app's existing cache/history behavior.
+      _blynkPollTimer ??= Timer.periodic(
+        const Duration(seconds: 5),
+        (_) {
+          if (!_isRefreshing) unawaited(refresh());
+        },
+      );
+      unawaited(refresh());
+    } else if (repository.remoteConfigured) {
       unawaited(refresh());
     }
   }
@@ -98,6 +119,44 @@ class MonitoringController extends ChangeNotifier {
   Future<void> refresh() async {
     final repository = _repository;
     if (_isRefreshing || repository == null) return;
+
+    if (_blynkClient.isConfigured) {
+      _isRefreshing = true;
+      notifyListeners();
+
+      try {
+        final readings = await _blynkClient.fetchLatest(
+          deviceId: repository.deviceId,
+        );
+        await repository.cacheReadings(readings);
+        final syncTime = DateTime.now();
+        await repository.recordSuccessfulSync(syncTime);
+        final cached = await repository.loadLatestCached();
+        _snapshot = MonitoringSnapshot(
+          readings: cached,
+          source: MonitoringSource.remote,
+          lastCheckedAt: syncTime,
+          lastSuccessfulSyncAt: syncTime,
+          message: 'Latest Blynk Cloud values were retrieved and saved locally. Blynk does not provide sensor measurement timestamps through this endpoint.',
+        );
+      } catch (error) {
+        final cached = await repository.loadLatestCached();
+        final lastSync = await repository.lastSuccessfulSync();
+        _snapshot = MonitoringSnapshot(
+          readings: cached,
+          source: cached.isEmpty ? MonitoringSource.offline : MonitoringSource.cached,
+          lastCheckedAt: DateTime.now(),
+          lastSuccessfulSyncAt: lastSync,
+          message: cached.isEmpty
+              ? 'Blynk refresh failed and no cached readings are available: $error'
+              : 'Blynk refresh failed. Displaying saved readings instead: $error',
+        );
+      } finally {
+        _isRefreshing = false;
+        notifyListeners();
+      }
+      return;
+    }
 
     if (!repository.remoteConfigured) {
       try {
@@ -166,6 +225,8 @@ class MonitoringController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _blynkPollTimer?.cancel();
+    _blynkClient.close();
     final repository = _repository;
     if (repository != null) {
       unawaited(repository.close());
