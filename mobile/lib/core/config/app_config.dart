@@ -17,6 +17,16 @@ class AppConfig {
     defaultValue: '',
   );
 
+  /// Blynk device token is supplied only to private debug builds.
+  /// Do not commit the token or ship it in a public/release APK.
+  static const String blynkAuthToken = String.fromEnvironment(
+    'BLYNK_AUTH_TOKEN',
+    defaultValue: '',
+  );
+
+  static bool get blynkApiEnabled =>
+      kDebugMode && blynkAuthToken.trim().length >= 32;
+
   static const String deviceId = String.fromEnvironment(
     'AQUARIUM_DEVICE_ID',
     defaultValue: 'aquarium_001',
