@@ -19,6 +19,7 @@ AquaCare is an IoT aquarium monitoring, care, and control capstone project built
 - [Run the Flutter application](#run-the-flutter-application)
 - [Run the local backend and infrastructure](#run-the-local-backend-and-infrastructure)
 - [Connect the Android app to the local backend](#connect-the-android-app-to-the-local-backend)
+- [Connect the Flutter dashboard to Blynk Cloud](#connect-the-flutter-dashboard-to-blynk-cloud)
 - [Build the ESP32 firmware](#build-the-esp32-firmware)
 - [Testing and continuous integration](#testing-and-continuous-integration)
 - [Team collaboration workflow](#team-collaboration-workflow)
@@ -391,6 +392,37 @@ flutter run `
 Replace the token placeholder locally. Never paste the token into GitHub, chat, screenshots, issue reports, or documentation.
 
 The Android debug manifest permits cleartext HTTP for this localhost development workflow. Do not copy that permission into a release manifest or expose this development API to the internet.
+
+## Connect the Flutter dashboard to Blynk Cloud
+
+The Flutter Home dashboard supports read-only Blynk Cloud telemetry for the
+following virtual pins:
+
+| Virtual pin | Reading | Unit |
+|---|---|---|
+| V0 | Water temperature | °C |
+| V1 | TDS | ppm |
+| V2 | Turbidity sensor voltage | V |
+| V3 | HC-SR04 water distance | cm |
+
+Create these four Double datastreams in the Blynk template, then run the
+Flutter app from `mobile/` with a private device token:
+
+```powershell
+flutter pub get
+flutter run --dart-define=BLYNK_AUTH_TOKEN=YOUR_DEVICE_AUTH_TOKEN
+```
+
+Do not commit the token. A token embedded in an APK can be extracted, so this
+direct integration is for private debug/demo builds only. Use an authenticated
+backend proxy before any public release. The app polls Blynk every five seconds
+and stores received values in its existing local telemetry cache. Blynk's
+multi-pin endpoint does not return sensor measurement timestamps, so the app
+marks their time quality as unverified. V2 is voltage, not calibrated NTU, and
+V3 is distance to the water surface, not calculated water depth.
+
+See [docs/blynk-mobile-integration.md](docs/blynk-mobile-integration.md) for
+details and limitations.
 
 ## Build the ESP32 firmware
 
